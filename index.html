@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>气球消消乐</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- 封面页 -->
+    <div id="cover-page" class="page active">
+        <img src="assets/cover-bg.png" alt="cover" class="cover-image">
+        <button id="go-btn" class="go-btn-cover">GO</button>
+    </div>
+
+    <!-- 游戏主界面 -->
+    <div id="game-page" class="page">
+        <!-- 顶部UI -->
+        <div class="game-ui">
+            <div class="score-display">
+                <span class="label">得分</span>
+                <span id="current-score" class="value">0</span>
+            </div>
+            <div class="timer-display">
+                <span class="label">时间</span>
+                <span id="timer" class="value">30</span>
+            </div>
+            <div class="high-score-display">
+                <span class="label">最高</span>
+                <span id="high-score" class="value">0</span>
+            </div>
+        </div>
+
+        <!-- 游戏画布 -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 底部硕鼠 -->
+        <div class="shuoshu-container">
+            <img src="assets/硕鼠.png" alt="硕鼠" class="shuoshu">
+        </div>
+    </div>
+
+    <!-- 游戏结束弹窗 -->
+    <div id="game-over-modal" class="modal">
+        <div class="modal-content">
+            <h2>游戏结束!</h2>
+            <div class="final-score">
+                <p>本次得分</p>
+                <span id="final-score">0</span>
+            </div>
+            <div class="best-score">
+                <p>最高得分</p>
+                <span id="best-score">0</span>
+            </div>
+            <button id="restart-btn" class="restart-btn">再来一次</button>
+        </div>
+    </div>
+
+    <script src="js/audio.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
