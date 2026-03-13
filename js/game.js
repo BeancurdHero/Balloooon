@@ -337,6 +337,199 @@ class Confetti {
     }
 }
 
+// 爆炸特效类
+class Explosion {
+    constructor(x, y, canvas) {
+        this.x = x;
+        this.y = y;
+        this.canvas = canvas;
+        this.progress = 0;
+        this.duration = 1.5; // 特效持续时间
+        this.particles = [];
+        this.shockwaves = [];
+
+        // 创建爆炸粒子
+        for (let i = 0; i < 50; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 5 + Math.random() * 15;
+            this.particles.push({
+                x: x,
+                y: y,
+                speedX: Math.cos(angle) * speed,
+                speedY: Math.sin(angle) * speed,
+                size: 3 + Math.random() * 8,
+                color: this.getExplosionColor(),
+                life: 1,
+                decay: 0.02 + Math.random() * 0.03
+            });
+        }
+
+        // 创建冲击波
+        for (let i = 0; i < 3; i++) {
+            this.shockwaves.push({
+                radius: 0,
+                maxRadius: Math.max(canvas.width, canvas.height) * 0.8,
+                alpha: 0.8 - i * 0.2,
+                delay: i * 0.1
+            });
+        }
+    }
+
+    getExplosionColor() {
+        const colors = [
+            '#FF4500', // 橙红
+            '#FF6B35', // 橙色
+            '#FFD700', // 金色
+            '#FF0000', // 红色
+            '#FF8C00', // 深橙
+            '#FFFF00', // 黄色
+        ];
+        return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    update() {
+        this.progress += 0.016 / this.duration;
+
+        // 更新粒子
+        this.particles.forEach(p => {
+            p.x += p.speedX;
+            p.y += p.speedY;
+            p.speedY += 0.3; // 重力
+            p.speedX *= 0.98;
+            p.life -= p.decay;
+        });
+
+        // 更新冲击波
+        this.shockwaves.forEach(sw => {
+            if (this.progress > sw.delay) {
+                sw.radius += 30;
+                sw.alpha *= 0.95;
+            }
+        });
+
+        return this.progress >= 1;
+    }
+
+    draw(ctx) {
+        // 绘制闪光效果
+        if (this.progress < 0.3) {
+            const flashAlpha = (0.3 - this.progress) / 0.3;
+            ctx.fillStyle = `rgba(255, 200, 100, ${flashAlpha * 0.8})`;
+            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+
+        // 绘制冲击波
+        this.shockwaves.forEach(sw => {
+            if (sw.radius > 0 && sw.alpha > 0.01) {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, sw.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 100, 50, ${sw.alpha})`;
+                ctx.lineWidth = 8;
+                ctx.stroke();
+            }
+        });
+
+        // 绘制爆炸核心
+        if (this.progress < 0.5) {
+            const coreSize = 100 * (1 - this.progress * 2);
+            const gradient = ctx.createRadialGradient(
+                this.x, this.y, 0,
+                this.x, this.y, coreSize
+            );
+            gradient.addColorStop(0, 'rgba(255, 255, 200, 0.9)');
+            gradient.addColorStop(0.3, 'rgba(255, 150, 50, 0.7)');
+            gradient.addColorStop(0.7, 'rgba(255, 50, 0, 0.3)');
+            gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');
+
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, coreSize, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+        }
+
+        // 绘制粒子
+        this.particles.forEach(p => {
+            if (p.life > 0) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        });
+    }
+}
+
+// 碎片类（屏幕碎片效果）
+class ScreenDebris {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.pieces = [];
+
+        // 创建屏幕碎片
+        const cols = 8;
+        const rows = 12;
+        const pieceWidth = canvas.width / cols;
+        const pieceHeight = canvas.height / rows;
+
+        for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+                this.pieces.push({
+                    x: col * pieceWidth,
+                    y: row * pieceHeight,
+                    width: pieceWidth,
+                    height: pieceHeight,
+                    rotation: 0,
+                    rotationSpeed: (Math.random() - 0.5) * 0.3,
+                    speedX: (col - cols / 2) * 3 + (Math.random() - 0.5) * 10,
+                    speedY: (row - rows / 2) * 3 + Math.random() * 5,
+                    gravity: 0.5,
+                    alpha: 1
+                });
+            }
+        }
+    }
+
+    update() {
+        let allDead = true;
+        this.pieces.forEach(p => {
+            p.x += p.speedX;
+            p.y += p.speedY;
+            p.speedY += p.gravity;
+            p.rotation += p.rotationSpeed;
+            p.alpha -= 0.015;
+            if (p.alpha > 0) allDead = false;
+        });
+        return allDead;
+    }
+
+    draw(ctx) {
+        this.pieces.forEach(p => {
+            if (p.alpha > 0) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.translate(p.x + p.width / 2, p.y + p.height / 2);
+                ctx.rotate(p.rotation);
+
+                // 绘制碎片（深色背景）
+                ctx.fillStyle = '#333';
+                ctx.fillRect(-p.width / 2, -p.height / 2, p.width - 1, p.height - 1);
+
+                // 添加裂纹效果
+                ctx.strokeStyle = '#555';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(-p.width / 2, -p.height / 2);
+                ctx.lineTo(p.width / 2, p.height / 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        });
+    }
+}
+
 // 游戏主类
 class Game {
     constructor() {
@@ -358,6 +551,8 @@ class Game {
         this.balloons = [];
         this.confetti = [];
         this.goldCoins = [];
+        this.explosions = [];
+        this.screenDebris = null;
         this.score = 0;
         this.timeLeft = CONFIG.GAME_DURATION;
         this.highScore = this.loadHighScore();
@@ -367,6 +562,10 @@ class Game {
         this.frameCount = 0;
         this.animationFrameId = null;
         this.timerInterval = null;
+
+        // 屏幕震动效果
+        this.shakeIntensity = 0;
+        this.shakeDecay = 0.9;
 
         // 特殊气球追踪
         this.goldBalloonsSpawned = 0;
@@ -434,12 +633,15 @@ class Game {
         this.balloons = [];
         this.confetti = [];
         this.goldCoins = [];
+        this.explosions = [];
+        this.screenDebris = null;
         this.score = 0;
         this.timeLeft = CONFIG.GAME_DURATION;
         this.isRunning = true;
         this.isGameOver = false;
         this.lastSpawnTime = 0;
         this.frameCount = 0;
+        this.shakeIntensity = 0;
 
         // 重置特殊气球计数
         this.goldBalloonsSpawned = 0;
@@ -493,28 +695,27 @@ class Game {
         if (this.isGameOver) return;
         this.isGameOver = true;
 
-        // 先停止游戏循环和定时器
-        this.stopGameLoop();
+        // 停止定时器
         this.stopTimer();
 
-        audioManager.stopBGM();
-
-        if (byBomb) {
-            audioManager.playExplosionSound();
-        } else {
+        // 如果不是炸弹爆炸，正常停止游戏
+        if (!byBomb) {
+            this.stopGameLoop();
+            audioManager.stopBGM();
             audioManager.playGameOverSound();
         }
 
         // 保存最高分
         this.saveHighScore();
 
-        // 使用 requestAnimationFrame 确保弹窗在下一帧显示
-        requestAnimationFrame(() => {
+        // 延迟显示弹窗（炸弹爆炸时让特效先播放）
+        const delay = byBomb ? 1800 : 100;
+        setTimeout(() => {
             // 显示结束弹窗
             this.finalScoreDisplay.textContent = this.score;
             this.bestScoreDisplay.textContent = this.highScore;
             this.modal.classList.add('show');
-        });
+        }, delay);
     }
 
     handleClick(e) {
@@ -529,15 +730,36 @@ class Game {
             const balloon = this.balloons[i];
             if (!balloon.popped && balloon.containsPoint(x, y)) {
                 if (balloon.isBomb) {
-                    // 点击到炸弹，游戏结束
+                    // 点击到炸弹，触发爆炸特效
                     balloon.popped = true;
-                    this.endGame(true); // 炸弹结束
+                    this.triggerExplosion(balloon.x, balloon.y);
+                    // 延迟结束游戏，让特效先播放
+                    setTimeout(() => {
+                        this.endGame(true);
+                    }, 1500);
                 } else {
                     this.popBalloon(balloon, i);
                 }
                 break;
             }
         }
+    }
+
+    triggerExplosion(x, y) {
+        // 创建爆炸特效
+        this.explosions.push(new Explosion(x, y, this.canvas));
+
+        // 创建屏幕碎片效果
+        this.screenDebris = new ScreenDebris(this.canvas);
+
+        // 触发屏幕震动
+        this.shakeIntensity = 25;
+
+        // 播放爆炸音效
+        audioManager.playExplosionSound();
+
+        // 停止背景音乐
+        audioManager.stopBGM();
     }
 
     popBalloon(balloon, index) {
@@ -648,74 +870,100 @@ class Game {
     }
 
     gameLoop() {
-        // 双重检查防止游戏已结束
-        if (!this.isRunning || this.isGameOver) {
+        // 检查是否已结束（但允许爆炸特效继续播放）
+        if (this.isGameOver && this.explosions.length === 0 && !this.screenDebris) {
             this.animationFrameId = null;
             return;
         }
 
         try {
-            const now = performance.now();
-            const deltaTime = now - this.lastTime;
-            this.lastTime = now;
             this.frameCount++;
+
+            // 应用屏幕震动
+            this.ctx.save();
+            if (this.shakeIntensity > 0.5) {
+                const shakeX = (Math.random() - 0.5) * this.shakeIntensity;
+                const shakeY = (Math.random() - 0.5) * this.shakeIntensity;
+                this.ctx.translate(shakeX, shakeY);
+                this.shakeIntensity *= this.shakeDecay;
+            }
 
             // 清空画布并绘制背景
             this.drawBackground();
 
-            // 生成新气球
-            this.spawnBalloon();
+            // 只在游戏运行时生成新气球和更新气球
+            if (this.isRunning && !this.isGameOver) {
+                // 生成新气球
+                this.spawnBalloon();
 
-            // 更新和绘制气球
-            this.balloons = this.balloons.filter(balloon => {
-                if (!this.isRunning) return false;
-                try {
-                    const shouldRemove = balloon.update(this.frameCount);
-                    balloon.draw(this.ctx);
-                    return !shouldRemove;
-                } catch (e) {
-                    console.error('Balloon error:', e);
-                    return false;
-                }
-            });
+                // 更新和绘制气球
+                this.balloons = this.balloons.filter(balloon => {
+                    if (!this.isRunning) return false;
+                    try {
+                        const shouldRemove = balloon.update(this.frameCount);
+                        balloon.draw(this.ctx);
+                        return !shouldRemove;
+                    } catch (e) {
+                        console.error('Balloon error:', e);
+                        return false;
+                    }
+                });
+            }
 
             // 更新和绘制彩带
             this.confetti = this.confetti.filter(c => {
-                if (!this.isRunning) return false;
                 try {
                     const shouldRemove = c.update();
                     c.draw(this.ctx);
                     return !shouldRemove;
                 } catch (e) {
-                    console.error('Confetti error:', e);
                     return false;
                 }
             });
 
             // 更新和绘制金币
             this.goldCoins = this.goldCoins.filter(coin => {
-                if (!this.isRunning) return false;
                 try {
                     coin.canvas = this.canvas;
                     const shouldRemove = coin.update();
                     coin.draw(this.ctx);
                     return !shouldRemove;
                 } catch (e) {
-                    console.error('GoldCoin error:', e);
                     return false;
                 }
             });
 
-            // 再次检查是否仍在运行
-            if (this.isRunning && !this.isGameOver) {
+            // 更新和绘制爆炸特效
+            this.explosions = this.explosions.filter(exp => {
+                try {
+                    const shouldRemove = exp.update();
+                    exp.draw(this.ctx);
+                    return !shouldRemove;
+                } catch (e) {
+                    return false;
+                }
+            });
+
+            // 更新和绘制屏幕碎片
+            if (this.screenDebris) {
+                const debrisDone = this.screenDebris.update();
+                this.screenDebris.draw(this.ctx);
+                if (debrisDone) {
+                    this.screenDebris = null;
+                }
+            }
+
+            this.ctx.restore();
+
+            // 继续游戏循环
+            if (this.isRunning || this.explosions.length > 0 || this.screenDebris) {
                 this.animationFrameId = requestAnimationFrame(() => this.gameLoop());
             } else {
                 this.animationFrameId = null;
             }
         } catch (e) {
             console.error('GameLoop error:', e);
-            // 尝试继续游戏循环
-            if (this.isRunning && !this.isGameOver) {
+            if (this.isRunning || this.explosions.length > 0 || this.screenDebris) {
                 this.animationFrameId = requestAnimationFrame(() => this.gameLoop());
             }
         }
